@@ -1,0 +1,190 @@
+{
+ "source": "written by hand as a stand-in, not real model output",
+ "answers": {
+  "[1]": {
+   "nodes": [
+    {
+     "messages": [
+      1
+     ],
+     "board": "repair",
+     "type": "screenshot",
+     "verdict": "up",
+     "open": false,
+     "same_as": "",
+     "headline": "If there was a free repair evening, would you bring something broken?",
+     "title": "41 of 60 neighbours already have something to bring",
+     "body": "A residents' poll: 41 yes, 12 maybe, 7 no.",
+     "note": "",
+     "detail": [
+      "**What it shows.** Two in three say they have something broken now.",
+      "**What it doesn't.** Saying yes in a poll is not turning up."
+     ],
+     "reply": "41 of 60 said yes, they have something broken now. That is real interest, though a poll is not attendance.",
+     "nudge": "",
+     "needs_lookup": false,
+     "lookup": "",
+     "needs_check": false,
+     "check_reason": "",
+     "related": [
+      {
+       "id": "n-free-first-fix",
+       "label": "shows demand if it's free"
+      }
+     ],
+     "dates": [],
+     "open_loops": []
+    }
+   ],
+   "chat": [],
+   "reminders": [],
+   "card_ops": [],
+   "new_boards": [],
+   "unclear": []
+  },
+  "[2, 3]": {
+   "nodes": [
+    {
+     "messages": [
+      1,
+      2
+     ],
+     "board": "repair",
+     "type": "link",
+     "verdict": "down",
+     "open": false,
+     "same_as": "",
+     "headline": "Room hire charges from October 2026",
+     "title": "The town hall room now costs more than double",
+     "body": "The side room goes from 40 to 90 an evening from 1 October.",
+     "note": "does this kill the repair evening?",
+     "detail": [
+      "**The problem.** Your plan assumed 40, and the room is the only real cost.",
+      "**The way round.** The same page says the library annexe stays free on weekday evenings, booked two weeks ahead."
+     ],
+     "reply": "It kills the town hall version, not the idea. The room goes from 40 to 90, but the library annexe next door stays free on weekday evenings.",
+     "nudge": "Library annexe, or pay for the town hall?",
+     "needs_lookup": false,
+     "lookup": "",
+     "needs_check": false,
+     "check_reason": "",
+     "related": [
+      {
+       "id": "n-room-is-the-cost",
+       "label": "breaks the budget assumption"
+      }
+     ],
+     "dates": [],
+     "open_loops": [
+      {
+       "kind": "decide",
+       "ask": "Move to the library annexe, or pay 90?"
+      }
+     ]
+    }
+   ],
+   "chat": [],
+   "reminders": [],
+   "card_ops": [],
+   "new_boards": [],
+   "unclear": []
+  },
+  "[4]": {
+   "nodes": [
+    {
+     "messages": [
+      1
+     ],
+     "board": "rabbit",
+     "type": "video",
+     "verdict": "none",
+     "open": false,
+     "same_as": "",
+     "headline": "Why screws have so many different heads",
+     "title": "Some screw heads exist to keep you out",
+     "body": "Most shapes solved a grip problem. A few were chosen to discourage opening the product.",
+     "note": "",
+     "detail": [
+      "**The short version.** Slots slip, crosses suit machines, stars grip best."
+     ],
+     "reply": "Mostly a grip story: slots slip, crosses suit machines, stars last longer. Interesting, but it changes nothing you're deciding.",
+     "nudge": "",
+     "needs_lookup": false,
+     "lookup": "",
+     "needs_check": false,
+     "check_reason": "",
+     "related": [
+      {
+       "id": "n-old-radio",
+       "label": "the opposite attitude to repair"
+      }
+     ],
+     "dates": [],
+     "open_loops": []
+    }
+   ],
+   "chat": [],
+   "reminders": [],
+   "card_ops": [],
+   "new_boards": [],
+   "unclear": []
+  },
+  "[5]": {
+   "nodes": [
+    {
+     "messages": [
+      1
+     ],
+     "board": "repair",
+     "type": "thought",
+     "verdict": "warn",
+     "open": false,
+     "same_as": "",
+     "headline": "",
+     "title": "The toaster fuse claim needs a source first",
+     "body": "A reel says 80% of discarded toasters only need a fuse. No source given.",
+     "note": "80% of toasters people throw away only need a new fuse",
+     "detail": [
+      "**Why it matters.** If true, most fixes would take minutes.",
+      "**Why it waits.** A number from a reel is not evidence."
+     ],
+     "reply": "That would help your case, but it's a number from a reel with no source. I've marked it to check and it doesn't count until then.",
+     "nudge": "",
+     "needs_lookup": false,
+     "lookup": "",
+     "needs_check": true,
+     "check_reason": "80% of discarded toasters only need a new fuse: find any primary source",
+     "related": [
+      {
+       "id": "n-free-first-fix",
+       "label": "quick fixes, if it's true"
+      }
+     ],
+     "dates": [],
+     "open_loops": []
+    }
+   ],
+   "chat": [],
+   "reminders": [],
+   "card_ops": [],
+   "new_boards": [],
+   "unclear": []
+  },
+  "[6]": {
+   "nodes": [],
+   "chat": [
+    {
+     "message": 1,
+     "kind": "answer",
+     "reply": "Whether electricity can flow between two points. The meter beeps if the path is unbroken, so it finds snapped wires and blown fuses. Do it with the power off.",
+     "needs_lookup": false,
+     "lookup": ""
+    }
+   ],
+   "reminders": [],
+   "card_ops": [],
+   "new_boards": [],
+   "unclear": []
+  }
+ }
+}

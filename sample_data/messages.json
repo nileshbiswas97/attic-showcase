@@ -1,0 +1,56 @@
+[
+ {
+  "id": 1,
+  "date": "2026-09-10T09:00:00+00:00",
+  "text": "poll from the residents group about the repair evening",
+  "urls": [],
+  "images": [
+   "sample_data/images/poll.png"
+  ],
+  "media_kind": "photo"
+ },
+ {
+  "id": 2,
+  "date": "2026-09-10T09:20:00+00:00",
+  "text": "https://townhall.example/room-hire-2026",
+  "urls": [
+   "https://townhall.example/room-hire-2026"
+  ],
+  "images": [],
+  "media_kind": null
+ },
+ {
+  "id": 3,
+  "date": "2026-09-10T09:20:25+00:00",
+  "text": "does this kill the repair evening?",
+  "urls": [],
+  "images": [],
+  "media_kind": null
+ },
+ {
+  "id": 4,
+  "date": "2026-09-10T10:00:00+00:00",
+  "text": "https://youtu.be/SAMPLEvid01",
+  "urls": [
+   "https://youtu.be/SAMPLEvid01"
+  ],
+  "images": [],
+  "media_kind": null
+ },
+ {
+  "id": 5,
+  "date": "2026-09-10T11:00:00+00:00",
+  "text": "someone in a reel said 80% of toasters people throw away only need a new fuse. big if true for the repair evening",
+  "urls": [],
+  "images": [],
+  "media_kind": null
+ },
+ {
+  "id": 6,
+  "date": "2026-09-10T12:00:00+00:00",
+  "text": "quick one, what does a continuity test on a multimeter actually check?",
+  "urls": [],
+  "images": [],
+  "media_kind": null
+ }
+]

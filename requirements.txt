@@ -1,0 +1,7 @@
+anthropic>=1.0
+pillow>=10
+python-dotenv>=1.0
+# only for the real bot, not the sample run:
+python-telegram-bot[job-queue]>=21
+yt-dlp>=2026.8
+pypdf>=6

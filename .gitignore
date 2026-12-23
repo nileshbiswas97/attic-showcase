@@ -1,0 +1,23 @@
+# secrets
+.env
+*.session
+*.session-journal
+*.pem
+*.key
+
+# anything personal or generated at run time
+live/store/
+live/data/
+site/
+dump/
+state.json
+*.db
+*.db-*
+*.log
+
+# tooling
+.venv/
+__pycache__/
+.wrangler/
+.claude/
+.DS_Store

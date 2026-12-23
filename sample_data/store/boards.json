@@ -1,0 +1,34 @@
+{
+ "attic": {
+  "label": "Thesis",
+  "c": "#EAE6DD",
+  "x": 0,
+  "y": 0,
+  "rx": 660,
+  "ry": 620
+ },
+ "repair": {
+  "label": "Repair Evenings",
+  "c": "#8FD14F",
+  "x": -1620,
+  "y": 0,
+  "rx": 660,
+  "ry": 620
+ },
+ "rabbit": {
+  "label": "Rabbit Holes",
+  "c": "#A78BFA",
+  "x": 0,
+  "y": -1480,
+  "rx": 660,
+  "ry": 620
+ },
+ "loose": {
+  "label": "Loose Threads",
+  "c": "#F0789F",
+  "x": 1620,
+  "y": 0,
+  "rx": 660,
+  "ry": 620
+ }
+}

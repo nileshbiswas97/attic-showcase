@@ -1,0 +1,18 @@
+{
+ "https://townhall.example/room-hire-2026": {
+  "kind": "page",
+  "title": "Room hire charges from October 2026",
+  "description": "New evening rates for community groups.",
+  "text": "From 1 October 2026 the side room costs 90 per evening, up from 40. The library annexe next door stays free for registered community groups on weekday evenings, subject to booking two weeks ahead.",
+  "image": "",
+  "note": ""
+ },
+ "https://youtu.be/SAMPLEvid01": {
+  "kind": "youtube",
+  "title": "Why screws have so many different heads",
+  "channel": "Sample Workshop",
+  "duration": "9m40s",
+  "description": "A short history of the screwdriver.",
+  "transcript": "Slotted screws came first because they were easy to cut by hand. The trouble is the driver slips out. The cross-shaped head was designed so a machine could centre itself quickly on an assembly line. Star-shaped heads came later and grip better, so the bit wears less. Some makers then chose unusual heads on purpose, to discourage people from opening the product at all."
+ }
+}

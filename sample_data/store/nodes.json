@@ -1,0 +1,52 @@
+[
+ {
+  "id": "thesis",
+  "board": "attic",
+  "type": "thesis",
+  "title": "Sample board",
+  "body": "Everything here is invented. It shows how Attic files things.",
+  "detail": []
+ },
+ {
+  "id": "n-free-first-fix",
+  "board": "repair",
+  "type": "decision",
+  "open": true,
+  "title": "Free first fix, donations after",
+  "body": "Would people pay, or does it have to be free to get them through the door?",
+  "meta": [
+   "1 Sep 2026",
+   "open"
+  ],
+  "detail": [
+   "**The choice.** Free gets a crowd; paid covers the room."
+  ]
+ },
+ {
+  "id": "n-room-is-the-cost",
+  "board": "repair",
+  "type": "fact",
+  "title": "The room is the only real cost",
+  "body": "Tools are borrowed and helpers are volunteers. Room hire decides whether this works.",
+  "meta": [
+   "1 Sep 2026"
+  ],
+  "detail": [
+   "**Budget.** The plan assumed 40 an evening for the town hall side room."
+  ]
+ },
+ {
+  "id": "n-old-radio",
+  "board": "rabbit",
+  "type": "thought",
+  "verdict": "none",
+  "title": "Old radios came with their own circuit diagram",
+  "body": "Pasted inside the case, so the owner could fix it.",
+  "meta": [
+   "3 Sep 2026"
+  ],
+  "detail": [
+   "**Why it stuck.** Repair used to be assumed."
+  ]
+ }
+]

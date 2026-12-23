@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Attic</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Attic">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0B0D11;
+  --ink:#EAE6DD;
+  --dim:#8A8F9A;
+  --line:#2A2F38;
+  --up:#5FD68A;
+  --down:#FF6B6B;
+  --warn:#E8B54A;
+  --paper:#12151C;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+textarea{-webkit-user-select:text;user-select:text}
+html,body{height:100%;overflow:hidden;background:var(--base);color:var(--ink);
+  font-family:'Bricolage Grotesque',system-ui,sans-serif;overscroll-behavior:none}
+
+/* ---------- the wall ---------- */
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab;
+  background:
+    radial-gradient(1200px 800px at 20% 10%, #14181F 0%, transparent 60%),
+    radial-gradient(900px 700px at 85% 80%, #121820 0%, transparent 60%),
+    var(--base);}
+#stage.grabbing{cursor:grabbing}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(circle at 1px 1px, rgba(255,255,255,.045) 1px, transparent 0);
+  background-size:34px 34px}
+/* No will-change here. The world spans thousands of px, and promoting it to a
+   permanent composited layer is what makes phones drop tiles as black blocks. */
+#world{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+/* A 1x1 SVG with overflow visible: children draw in world coordinates without
+   the browser ever having to rasterize a 10000x10000 surface. */
+#threads{position:absolute;left:0;top:0;width:1px;height:1px;
+  overflow:visible;pointer-events:none}
+
+/* ---------- regions ---------- */
+.region{position:absolute;transform:translate(-50%,-50%);border-radius:48% 52% 46% 54%/52% 46% 54% 48%;
+  pointer-events:none;transition:opacity .35s}
+/* A radial gradient, not filter:blur(). Blurring a 1000px box inside a scaled
+   container forces a re-raster on every zoom step — that was the tearing. */
+.region .glow{position:absolute;inset:-12%;border-radius:inherit;opacity:.16;
+  background:radial-gradient(closest-side, var(--c) 0%, transparent 74%)}
+.region .edge{position:absolute;inset:0;border-radius:inherit;border:1px dashed var(--c);opacity:.16}
+/* counter-scaled in JS so a board name is readable at every zoom level —
+   a label that shrinks with the canvas is useless exactly when you need it */
+.region .rlabel{position:absolute;left:50%;top:-14px;transform:translate(-50%,-100%);
+  font-family:'IBM Plex Mono',monospace;font-size:calc(13px * var(--inv,1));
+  letter-spacing:.22em;text-transform:uppercase;
+  color:var(--c);opacity:.62;white-space:nowrap;transition:opacity .3s}
+.region.empty .rlabel{opacity:.3}
+.region .rcount{font-size:10px;opacity:.6;margin-left:8px}
+
+/* ---------- nodes ---------- */
+.node{position:absolute;transform:translate(-50%,-50%);width:200px;cursor:grab;
+  transition:opacity .25s, filter .25s;touch-action:none}
+.node.dragging{cursor:grabbing;z-index:60}
+.card{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:10px;
+  padding:11px 12px;box-shadow:0 14px 30px rgba(0,0,0,.55)}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:2px 0 0 2px;
+  background:var(--c);opacity:.85}
+
+.kind{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--dim);display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.kind .dot{width:5px;height:5px;border-radius:50%;background:var(--c)}
+/* the thing he shared, one tap from the card — styled as part of the kind row, not a button */
+.kind a.src{color:var(--c);text-decoration:none;border-bottom:1px dotted currentColor;padding:6px 0;margin:-6px 0}
+.title{font-size:14px;line-height:1.28;font-weight:600;letter-spacing:-.01em}
+.body{font-size:12px;line-height:1.45;color:#B9BDC6;margin-top:6px}
+.meta{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim);margin-top:8px;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.quote{font-size:12.5px;line-height:1.5;color:#D7D2C7;font-style:italic}
+
+/* the picture identifies the item; the thinking is the point — so the
+   thumbnail stays small and the read gets the room */
+.shot{display:block;width:100%;height:104px;object-fit:cover;object-position:top center;
+  border-radius:7px;border:1px solid var(--line);background:#000;opacity:.92}
+.node.type-screenshot .card,.node.type-video .card,.node.type-link .card{padding:8px}
+.node.type-screenshot .cap,.node.type-video .cap,.node.type-link .cap{margin-top:9px;padding:0 3px 2px}
+
+/* For anything I didn't write — a video, an article, a repo — the card leads
+   with the ORIGINAL headline, because that's what he saw when he shared it.
+   My conclusion sits underneath as the takeaway, not in place of it. */
+.headline{font-size:14px;line-height:1.28;font-weight:600;letter-spacing:-.01em}
+.takeaway{font-size:12.5px;line-height:1.4;color:var(--c);margin-top:7px;
+  padding-left:9px;border-left:2px solid var(--c)}
+#detail .takeaway{font-size:15px;line-height:1.5;margin:0 0 16px;padding-left:12px}
+
+/* my note sits under the picture, small — it's the prompt, not the answer */
+.mynote{font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.45;color:#767C87;
+  margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.more{margin-top:9px;display:flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',monospace;
+  font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--c);opacity:.85;cursor:pointer}
+.more::after{content:"→";transition:transform .2s}
+.node:hover .more::after{transform:translateX(3px)}
+
+/* verdict = treatment, not badge */
+.v-up   .card{border-color:rgba(95,214,138,.5);box-shadow:0 0 0 1px rgba(95,214,138,.16),0 0 26px rgba(95,214,138,.20),0 14px 30px rgba(0,0,0,.55)}
+.v-down .card{border-color:rgba(255,107,107,.5);box-shadow:0 0 0 1px rgba(255,107,107,.16),0 0 26px rgba(255,107,107,.20),0 14px 30px rgba(0,0,0,.55)}
+.v-warn .card{border:1px dashed rgba(232,181,74,.75);box-shadow:0 0 22px rgba(232,181,74,.14),0 14px 30px rgba(0,0,0,.55)}
+/* "no impact" reads quieter — but never with opacity, or threads show
+   through the card and the whole wall looks like tracing paper */
+.v-none{width:176px}
+.v-none .card{background:#0F1218;border-color:#232833;box-shadow:0 10px 22px rgba(0,0,0,.5)}
+.v-none .title{font-size:13px;color:#B4B8C1}
+.v-none .body{color:#8E939E}
+
+/* facts sit quieter */
+.type-fact .card{background:#0F1218;border-style:solid;border-color:#232833}
+.type-fact .title{font-weight:400;font-size:13px;color:#C8CBD2}
+
+/* decisions */
+.type-decision .card{border-radius:14px}
+.type-decision.open .card{animation:breathe 4.2s ease-in-out infinite}
+@keyframes breathe{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.05),0 14px 30px rgba(0,0,0,.55)}
+  50%{box-shadow:0 0 0 7px rgba(255,255,255,.035),0 0 30px var(--cglow),0 14px 30px rgba(0,0,0,.55)}
+}
+.type-decision.closed{width:150px}
+.type-decision.closed .card{opacity:.5}
+
+/* thesis anchor */
+.node.type-thesis{width:330px;z-index:5;cursor:default}
+.type-thesis .card{padding:22px 24px;border-radius:18px;background:linear-gradient(160deg,#171B23,#0E1116);
+  border-color:#333a47}
+.type-thesis .title{font-size:30px;font-weight:800;letter-spacing:-.03em}
+.type-thesis .body{font-size:13.5px;margin-top:10px;color:#A9AEB8}
+
+/* unread — stays until the node has actually been opened and read */
+.newmark{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;
+  background:var(--warn);color:#0B0D11;font-family:'IBM Plex Mono',monospace;font-weight:500;
+  font-size:13px;line-height:1;display:none;place-items:center;z-index:4;
+  box-shadow:0 0 0 3px var(--base),0 0 16px rgba(232,181,74,.55)}
+.node.unread .newmark{display:grid}
+.node.unread .card{border-color:rgba(232,181,74,.45)}
+/* zoomed out, an unread node wears a ring so you can spot it among the dots */
+body.far .node.unread::before{content:"";position:absolute;left:50%;top:50%;
+  width:38px;height:38px;transform:translate(-50%,-50%);border-radius:50%;
+  border:2px solid var(--warn);opacity:.9;animation:pip 2.4s ease-in-out infinite}
+@keyframes pip{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.9}
+               50%{transform:translate(-50%,-50%) scale(1.22);opacity:.45}}
+
+#btn-new{display:none}
+#btn-new.on{display:block;border-color:var(--warn);color:var(--warn)}
+
+/* parked */
+.node.parked{opacity:.34;filter:grayscale(.7)}
+.node.parked .card{border-style:dotted}
+.node.parked:hover,.node.parked.sel{opacity:.85;filter:none}
+.parkedtag{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.06em;
+  color:#7A828E;border:1px dotted #333a46;border-radius:5px;padding:3px 6px;margin-bottom:8px;
+  display:block}
+.node.parked .more{color:#7A828E}
+
+/* a thread to something parked is decoration — the spec's word for it */
+.tg.muted{display:none}
+
+/* focus mode */
+body.focused .node:not(.sel):not(.rel){opacity:.16;filter:blur(1.2px)}
+body.focused .region{opacity:.35}
+
+/* zoomed way out: boards become clusters */
+body.far .node .card{opacity:0;pointer-events:none;transition:opacity .2s}
+body.far .node::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;
+  transform:translate(-50%,-50%);border-radius:50%;background:var(--c);opacity:.85;
+  box-shadow:0 0 22px var(--cglow)}
+body.far .node.type-thesis::after{width:54px;height:54px;opacity:1;
+  box-shadow:0 0 60px rgba(234,230,221,.35),0 0 0 8px rgba(234,230,221,.07)}
+body.far .node.type-decision.open::after{box-shadow:0 0 26px var(--c);animation:breathe 4.2s ease-in-out infinite}
+/* Zoomed out, a label sitting above the region box floats clear of the glow —
+   and of the dots, which cluster near the centre — so it reads as labelling the
+   row above. Pull it inside the blob, over the top of the cluster it names. */
+body.far .region .rlabel{top:26%;transform:translate(-50%,-50%);opacity:.95;
+  text-shadow:0 0 16px var(--base),0 0 6px var(--base),0 0 3px var(--base)}
+/* Parked is deliberately far taller than its contents, so a percentage lands in
+   the empty half. Anchor its label just above the first row instead. */
+body.far .region[data-board="parked"] .rlabel{top:9%}
+body.far .region .glow{opacity:.16}
+
+/* ---------- threads ---------- */
+.thread{fill:none;stroke:#4A515E;stroke-width:1.6;stroke-linecap:round;transition:stroke .25s,opacity .25s}
+.thread.wobble{opacity:.5;stroke-width:1.1}
+.tlabel{font-family:'IBM Plex Mono',monospace;font-size:calc(10.5px * var(--inv,1));fill:#7D848F;letter-spacing:.04em;
+  paint-order:stroke;stroke:#0B0D11;stroke-width:9px;stroke-linejoin:round;transition:fill .25s,opacity .25s}
+.tg.cross .thread{stroke:#6E6455;stroke-dasharray:7 5}
+body.focused .tg{opacity:.12}
+body.focused .tg.lit{opacity:1}
+body.focused .tg.lit .thread{stroke:var(--ink);stroke-width:2.1}
+body.focused .tg.lit .tlabel{fill:var(--ink)}
+body.far .tg:not(.cross){opacity:.15}
+body.far .tg.cross .thread{stroke:#B9A47C;stroke-width:2.4}
+body.far .tlabel{opacity:0}
+
+/* ---------- chrome ---------- */
+#bar{position:fixed;left:0;right:0;top:0;z-index:80;display:flex;gap:10px;align-items:center;
+  padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;
+  background:linear-gradient(#0B0D11 40%,rgba(11,13,17,0));pointer-events:none}
+#bar>*{pointer-events:auto}
+.brand{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--dim);margin-right:auto;white-space:nowrap}
+.btn{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  background:#151922;border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:9px;
+  cursor:pointer}
+.btn:active{background:#1D222C}
+.btn{position:relative}
+.btn.dirty::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;
+  border-radius:50%;background:var(--warn);box-shadow:0 0 10px var(--warn)}
+/* installed as an app there's no address bar, so reload has to live in the UI */
+.btn.icon{padding:8px 11px;font-size:15px;line-height:1}
+.btn:disabled{opacity:.32;cursor:default}
+.btn.icon.spin{pointer-events:none}
+.btn.icon.spin::before{content:"";position:absolute;inset:0;border-radius:9px;
+  background:rgba(255,255,255,.06)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.icon.spin span{display:inline-block;animation:spin .7s linear infinite}
+
+/* one scrollable row — on a phone, wrapping chips ate half the wall */
+#legend{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:80;
+  display:flex;flex-wrap:nowrap;gap:6px;max-width:calc(100vw - 96px);
+  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+#legend::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto}
+.chip{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--line);background:#141821;
+  padding:5px 9px;border-radius:20px;color:var(--dim);cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip .d{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.chip.on{color:var(--ink);border-color:var(--c)}
+
+#zoom{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:80;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim);
+  background:#141821;border:1px solid var(--line);padding:6px 10px;border-radius:20px;
+  min-width:46px;text-align:center}
+/* stacked +/- sitting directly above the zoom readout */
+#zoomer{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 46px);z-index:80;
+  display:flex;flex-direction:column;gap:-1px;border:1px solid var(--line);border-radius:11px;
+  overflow:hidden;background:#141821}
+#zoomer button{width:46px;height:38px;background:transparent;border:0;color:var(--ink);
+  font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+#zoomer button:first-child{border-bottom:1px solid var(--line)}
+#zoomer button:active{background:#1D222C}
+#zoomer button:disabled{opacity:.3;cursor:default}
+
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);
+  z-index:90;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink);
+  background:#161B24;border:1px solid var(--warn);border-radius:20px;padding:9px 15px;
+  white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .5s;display:none}
+#toast.on{display:block}
+
+#hint{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);z-index:80;
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--dim);text-align:center;
+  background:rgba(17,20,27,.75);border:1px solid var(--line);padding:7px 12px;border-radius:20px;
+  transition:opacity .6s;pointer-events:none}
+
+/* the read — full analysis, opened from a node */
+#detail{position:fixed;inset:0;z-index:105;background:rgba(5,6,9,.88);
+  display:none;align-items:flex-end;justify-content:center}
+#detail.on{display:flex}
+#detail .panel{background:#0F1218;border:1px solid var(--line);border-top:2px solid var(--c);
+  border-radius:18px 18px 0 0;width:min(680px,100%);max-height:88vh;overflow-y:auto;
+  padding:0 0 calc(env(safe-area-inset-bottom) + 26px);animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+#detail .grip{position:sticky;top:0;background:#0F1218;padding:12px 0 6px;text-align:center;z-index:2}
+#detail .grip i{display:inline-block;width:38px;height:4px;border-radius:3px;background:#2E343F}
+#detail .inner{padding:4px 22px 0}
+#detail .dkind{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--c);display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#detail h2{font-size:23px;line-height:1.2;letter-spacing:-.02em;margin-bottom:14px}
+#detail .dnote{border-left:2px solid var(--c);padding:8px 0 8px 12px;margin:0 0 16px;
+  font-size:13px;line-height:1.5;color:#C9CBD1;font-style:italic}
+#detail p{font-size:14.5px;line-height:1.62;color:#C2C6CE;margin-bottom:13px}
+#detail p strong{color:var(--ink);font-weight:600}
+#detail img.hero{width:100%;max-height:300px;object-fit:cover;object-position:top center;
+  border-radius:10px;border:1px solid var(--line);margin-bottom:16px;cursor:zoom-in}
+#detail .dmeta{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--dim);
+  border-top:1px solid var(--line);padding-top:12px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+#detail a{color:var(--c)}
+#detail .dsrc{margin-top:14px;display:flex;flex-direction:column;gap:2px}
+#detail .dsrc .dsrch{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+#detail .dsrc a{display:flex;justify-content:space-between;gap:12px;padding:9px 0;
+  border-top:1px solid var(--line);text-decoration:none;font-size:13.5px;line-height:1.35}
+#detail .dsrc a span{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--dim);white-space:nowrap}
+#detail .dsrc a.orig{font-weight:600}
+
+/* lightbox */
+#lb{position:fixed;inset:0;z-index:100;background:rgba(5,6,9,.95);display:none;
+  align-items:center;justify-content:center;padding:22px;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:82vh;border-radius:10px;border:1px solid var(--line)}
+#lb .cap{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);
+  text-align:center;font-size:12.5px;color:var(--dim);padding:0 24px}
+
+/* the save indicator that replaced the Layout button */
+#btn-sync[data-state="busy"]{color:var(--dim)}
+#btn-sync[data-state="err"]{color:var(--warn);border-color:var(--warn)}
+#btn-sync{white-space:nowrap}
+#btn-sync[data-state="auth"]{color:var(--warn);border-color:var(--warn);font-weight:600}
+/* export sheet (retired 2 Oct 2026 — kept so old CSS selectors stay harmless) */
+#sheet{position:fixed;inset:0;z-index:110;background:rgba(5,6,9,.9);display:none;
+  align-items:center;justify-content:center;padding:20px}
+#sheet.on{display:flex}
+#sheet .panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;
+  width:min(560px,100%);max-height:80vh;display:flex;flex-direction:column;gap:12px}
+#sheet h3{font-size:16px}
+#sheet p{font-size:12.5px;color:var(--dim);line-height:1.5}
+#sheet textarea{flex:1;min-height:220px;background:#0B0D11;border:1px solid var(--line);border-radius:9px;
+  color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:10px;resize:none}
+#sheet .row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="world">
+    <svg id="threads"></svg>
+  </div>
+</div>
+
+<div id="bar">
+  <div class="brand">Attic</div>
+  <button class="btn" id="btn-home">Home</button>
+  <button class="btn" id="btn-fit">Fit</button>
+  <button class="btn" id="btn-new" title="Jump to the next unread">0 new</button>
+  <button class="btn icon" id="btn-undo" title="Undo the last move" aria-label="Undo the last move" disabled>⤺</button>
+  <button class="btn" id="btn-sync" data-state="ok" title="Your arrangement saves itself — tap to save now">saved</button>
+  <button class="btn icon" id="btn-reload" title="Reload the board" aria-label="Reload the board"><span>↻</span></button>
+</div>
+
+<div id="legend"></div>
+<div id="zoomer">
+  <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+  <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+</div>
+<div id="zoom">100%</div>
+<div id="toast">🧹 New layout from the latest run — positions updated</div>
+<div id="hint">drag to pan · pinch or scroll to zoom · tap a node for its threads · long-press to park</div>
+
+<div id="detail"><div class="panel">
+  <div class="grip"><i></i></div>
+  <div class="inner"></div>
+</div></div>
+
+<div id="lb"><img alt=""><div class="cap"></div></div>
+
+
+<script>
+/* ============================================================
+   DATA — rebuilt from Notion each run. Notion is the truth.
+   ============================================================ */
+const BOARDS = __BOARDS__;
+
+/* `cap` is the summary on the card. `detail` is the full read behind it —
+   paragraphs, **bold** allowed. Every node with real thinking gets one. */
+const NODES = __NODES__;
+
+const THREADS = __THREADS__;
+
+const EMBEDDED_LAYOUT = __EMBEDDED_LAYOUT__;
+
+const EMBEDDED_PARKED = __EMBEDDED_PARKED__;
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const LS_POS = "attic.layout.v1", LS_PARK = "attic.parked.v1", LS_STAMP = "attic.stamp.v1";
+
+/* A pushed layout has to win.
+   Positions are stored per-device so drags survive a reload — but that stored
+   copy was also masking every layout I deploy, so a new arrangement only
+   appeared after hitting "Reset positions" by hand.
+   Fix: stamp the baked-in layout. If this device last saw a different stamp,
+   the stored overrides are stale and get dropped. A deploy that doesn't touch
+   the layout leaves the same stamp, so ordinary drags still survive. */
+const layoutStamp = s => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+};
+const STAMP = layoutStamp(JSON.stringify(EMBEDDED_LAYOUT) + JSON.stringify(EMBEDDED_PARKED));
+
+/* Since Alfred went live (2 Oct 2026) the board redeploys after every item, and the
+   rule above wiped his drags each time. Alfred adds cards and never moves existing
+   ones — so keep each local drag unless the deployed board moved THAT card.
+   LS_BASE remembers the deployed layout this device last loaded, which is how a
+   real move (an applied layout) is told apart from "a new card appeared". */
+const LS_BASE = "attic.base.v1";
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const readLS = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+let base = readLS(LS_BASE), storedPos = readLS(LS_POS) || {}, storedPark = readLS(LS_PARK);
+let overridden = 0;                        // his drags the deployed board replaced
+if (localStorage.getItem(LS_STAMP) !== STAMP) {
+  if (base) {
+    for (const k of Object.keys(storedPos)) {
+      if (!same(EMBEDDED_LAYOUT[k], base.nodes[k])) {
+        if (!same(storedPos[k], EMBEDDED_LAYOUT[k])) overridden++;
+        delete storedPos[k];
+      }
+    }
+    if (storedPark) {
+      for (const k of new Set([...Object.keys(storedPark), ...Object.keys(EMBEDDED_PARKED)])) {
+        if (!same(EMBEDDED_PARKED[k], base.parked[k])) {
+          if (EMBEDDED_PARKED[k]) storedPark[k] = EMBEDDED_PARKED[k]; else delete storedPark[k];
+        }
+      }
+    }
+  } else {                                 // first load since this rule: no base to compare, old behaviour once
+    overridden = localStorage.getItem(LS_STAMP) !== null && Object.keys(storedPos).length ? 1 : 0;
+    storedPos = {}; storedPark = null;
+  }
+  localStorage.setItem(LS_POS, JSON.stringify(storedPos));
+  if (storedPark) localStorage.setItem(LS_PARK, JSON.stringify(storedPark)); else localStorage.removeItem(LS_PARK);
+  localStorage.setItem(LS_STAMP, STAMP);
+}
+localStorage.setItem(LS_BASE, JSON.stringify({ nodes: EMBEDDED_LAYOUT, parked: EMBEDDED_PARKED }));
+const layoutIsNew = overridden > 0;
+// pinned at the canvas origin, always findable, never draggable
+const ANCHOR = "thesis";
+const pos = Object.assign({}, EMBEDDED_LAYOUT, storedPos);
+// the stored parked map is the whole truth for this device — merging it over the deployed one
+// used to re-park anything he had unparked, on the very next reload
+const parked = storedPark ? Object.assign({}, storedPark) : Object.assign({}, EMBEDDED_PARKED);
+pos[ANCHOR] = { x: 0, y: 0 };   // whatever a stale localStorage says, the anchor is the origin
+delete parked[ANCHOR];
+
+/* Node ids that existed at the PREVIOUS deploy — baked in by mark_new.py.
+   Newness is decided by the deploy, not by when a device first showed up.
+   The first version seeded the seen-set from the CURRENT node list on a
+   device's first visit, which is also true on the first visit AFTER this
+   feature shipped — so it silently swallowed whatever was new right then.
+   Seeding from PREV_IDS instead means a fresh device starts quiet but the
+   current batch still lights up. */
+const PREV_IDS = __PREV_IDS__;
+
+/* ---- unread ----------------------------------------------------------
+   A node stays marked until it has actually been opened. Tracked per device.
+   On the very first visit everything counts as already seen, otherwise the
+   whole wall would light up and the marker would mean nothing. */
+const LS_SEEN = "attic.seen.v2";
+const storedSeen = localStorage.getItem(LS_SEEN);
+const seen = new Set(storedSeen ? JSON.parse(storedSeen) : PREV_IDS);
+if (!storedSeen) localStorage.setItem(LS_SEEN, JSON.stringify([...seen]));
+
+const saveSeen = () => localStorage.setItem(LS_SEEN, JSON.stringify([...seen]));
+function markRead(id) {
+  if (seen.has(id)) return;
+  seen.add(id);
+  saveSeen();
+  byId[id]?.el.classList.remove("unread");
+  syncNew();
+}
+const unreadIds = () => NODES.filter(n => !seen.has(n.id)).map(n => n.id);
+function syncNew() {
+  const b = document.getElementById("btn-new");
+  if (!b) return;
+  const n = unreadIds().length;
+  b.textContent = `${n} new`;
+  b.classList.toggle("on", n > 0);
+}
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+// a dot on the Layout button whenever this device's positions have drifted
+// from what's committed — otherwise a rearrangement is silently lost on rebuild
+function markDirty() {
+  const moved = Object.keys(pos).some(k => {
+    const e = EMBEDDED_LAYOUT[k];
+    return !e || e.x !== pos[k].x || e.y !== pos[k].y;
+  });
+  const parkChanged =
+    Object.keys(parked).length !== Object.keys(EMBEDDED_PARKED).length ||
+    Object.keys(parked).some(k => !EMBEDDED_PARKED[k]);
+  return moved || parkChanged;   // the Layout button's dot is gone — the save indicator shows this now
+}
+const savePos = () => { localStorage.setItem(LS_POS, JSON.stringify(pos)); markDirty(); scheduleSync(); };
+
+/* ---- undo: snapshot before anything that moves or parks ---- */
+const undoStack = [];
+function snapshot(label) {
+  undoStack.push({ label, pos: JSON.parse(JSON.stringify(pos)), parked: JSON.parse(JSON.stringify(parked)) });
+  if (undoStack.length > 30) undoStack.shift();
+  syncUndo();
+}
+function syncUndo() {
+  const b = document.getElementById("btn-undo");
+  if (!b) return;
+  b.disabled = !undoStack.length;
+  b.title = undoStack.length ? `Undo ${undoStack[undoStack.length - 1].label}` : "Nothing to undo";
+}
+function undo() {
+  const s = undoStack.pop();
+  if (!s) return;
+  Object.keys(pos).forEach(k => delete pos[k]);
+  Object.assign(pos, s.pos);
+  Object.keys(parked).forEach(k => delete parked[k]);
+  Object.assign(parked, s.parked);
+  NODES.forEach(n => { refreshNode(n.id); place(n.id); });
+  refreshCounts(); sizeParkedRegion(); drawThreads();
+  savePos(); savePark(); syncUndo(); select(null);
+}
+const savePark = () => { localStorage.setItem(LS_PARK, JSON.stringify(parked)); markDirty(); scheduleSync(); };
+
+const stage = document.getElementById("stage");
+const world = document.getElementById("world");
+const svg   = document.getElementById("threads");
+let view = { x:0, y:0, s:1 };
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+// declared, not assigned to a const, so the region loop below can use it —
+// the Parked region is the one place where parked items ARE the content
+// Parked items stack in a grid and wrap downward — a single long row ran
+// straight into the southern board's territory.
+const PARK_COLS = 10, PARK_X0 = -1500, PARK_Y0 = 2900, PARK_DX = 250, PARK_DY = 340;
+
+const parkSlot = i => ({ x: PARK_X0 + (i % PARK_COLS) * PARK_DX,
+                         y: PARK_Y0 + Math.floor(i / PARK_COLS) * PARK_DY });
+
+function nextParkSlot(exclude) {
+  const taken = new Set(Object.keys(parked)
+    .filter(k => k !== exclude && pos[k])
+    .map(k => `${pos[k].x},${pos[k].y}`));
+  for (let i = 0; i < 400; i++) {
+    const s = parkSlot(i);
+    if (!taken.has(`${s.x},${s.y}`)) return s;
+  }
+  return parkSlot(0);
+}
+
+// A parked node's position is mechanical, not remembered. Always derive it from
+// the grid rather than trusting a stored one, or items drift outside the area.
+function reslotParked() {
+  Object.keys(parked).forEach((k, i) => { if (pos[k]) pos[k] = parkSlot(i); });
+}
+
+// Deliberately a big, mostly-empty field. This is the region that grows most,
+// so it's sized for where it's going rather than where it is.
+const PARK_BASE = { x: 0, y: 3600, rx: 2000, ry: 1000 };
+function parkedRegionBox() {
+  const rows = Math.ceil(Math.max(Object.keys(parked).length, 1) / PARK_COLS);
+  const needed = PARK_Y0 + (rows - 1) * PARK_DY + 260;          // below the last row
+  const top = PARK_BASE.y - PARK_BASE.ry;
+  const bottom = Math.max(PARK_BASE.y + PARK_BASE.ry, needed);  // grows, never shrinks
+  return { x: PARK_BASE.x, y: (top + bottom) / 2, rx: PARK_BASE.rx, ry: (bottom - top) / 2 };
+}
+
+function sizeParkedRegion() {
+  const el = document.querySelector('.region[data-board="parked"]');
+  if (!el) return;
+  const b = parkedRegionBox();
+  el.style.left = b.x + "px"; el.style.top = b.y + "px";
+  el.style.width = b.rx * 2 + "px"; el.style.height = b.ry * 2 + "px";
+}
+
+function boardCount(key) {
+  return key === "parked"
+    ? Object.keys(parked).length
+    : NODES.filter(n => n.board === key && !parked[n.id]).length;
+}
+
+for (const [key, b] of Object.entries(BOARDS)) {
+  if (key === "attic") continue;
+  const count = boardCount(key);
+  const el = document.createElement("div");
+  el.className = "region" + (count ? "" : " empty");
+  el.dataset.board = key;
+  el.style.cssText = `--c:${b.c};left:${b.x}px;top:${b.y}px;width:${b.rx*2}px;height:${b.ry*2}px`;
+  el.innerHTML = `<div class="glow"></div><div class="edge"></div>
+    <div class="rlabel">${b.label}${count ? `<span class="rcount">${count}</span>` : `<span class="rcount">empty</span>`}</div>`;
+  world.appendChild(el);
+}
+
+const esc = s => (s || "").replace(/[&<>]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c]));
+const escAttr = s => esc(s).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const safeUrl = u => (typeof u === "string" && /^https?:\/\//i.test(u)) ? u : null;
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+
+// shown on the card itself — a title tooltip is invisible on a phone, and the
+// reason you parked something is the whole point of parking it
+function parkTag(id) {
+  const p = parked[id];
+  return p ? `<div class="parkedtag">parked ${p.date} · ${esc(p.reason)} · hold to unpark</div>` : "";
+}
+
+function nodeHTML(n) {
+  const b = BOARDS[n.board];
+  const orig = safeUrl(n.url);
+  const srcLabel = n.source ? esc(n.source) : (orig ? "source" : "");
+  const srcHtml = orig ? `<a class="src" href="${escAttr(orig)}" target="_blank" rel="noopener">${srcLabel} ↗</a>` : srcLabel;
+  const kindRow = `<div class="kind"><span class="dot"></span>${n.type}${n.runtime ? " · " + n.runtime : ""}${srcHtml ? " · " + srcHtml : ""}</div>`;
+  const meta = n.meta ? `<div class="meta">${n.meta.map(m => `<span>${esc(m)}</span>`).join("<span>·</span>")}</div>` : "";
+  const tag = parkTag(n.id);
+
+  if (n.type === "thesis")
+    return `<div class="card"><div class="title">${esc(n.title)}</div><div class="body">${esc(n.body)}</div></div>`;
+
+  const more = n.detail ? `<div class="more">read</div>` : "";
+  const mark = `<div class="newmark">!</div>`;
+
+  // Lead with the original headline where there is one — that's what he saw
+  // when he shared it. My conclusion becomes the takeaway underneath.
+  const head = n.headline
+    ? `<div class="headline">${esc(n.headline)}</div>
+       <div class="takeaway">${esc(n.title)}</div>`
+    : `<div class="title${n.quote ? " quote" : ""}">${n.quote ? "“" + esc(n.title) + "”" : esc(n.title)}</div>`;
+
+  if (n.img)
+    return `<div class="card">
+      <img class="shot" src="${n.img}" alt="${esc(n.headline || n.title)}" loading="lazy">
+      <div class="cap">${tag}${kindRow}${head}
+        <div class="body clamp">${esc(n.cap)}</div>
+        ${n.note ? `<div class="mynote">“${esc(n.note)}”</div>` : ""}
+        ${meta}${more}</div></div>${mark}`;
+
+  return `<div class="card">${tag}${kindRow}${head}
+    ${n.body ? `<div class="body clamp">${esc(n.body)}</div>` : ""}
+    ${n.note ? `<div class="mynote">“${esc(n.note)}”</div>` : ""}${meta}${more}</div>${mark}`;
+}
+
+// re-renders one node in place — used whenever its parked state flips
+function refreshNode(id) {
+  const n = byId[id];
+  if (!n) return;
+  n.el.classList.toggle("parked", !!parked[id]);
+  n.el.classList.toggle("unread", !seen.has(id));
+  n.el.innerHTML = nodeHTML(n);
+}
+
+function refreshCounts() {
+  for (const key of Object.keys(BOARDS)) {
+    if (key === "attic") continue;
+    const el = document.querySelector(`.region[data-board="${key}"]`);
+    if (!el) continue;
+    const c = boardCount(key);
+    el.classList.toggle("empty", !c);
+    el.querySelector(".rcount").textContent = c || "empty";
+  }
+}
+
+/* very small subset of markdown: **bold** and *italic* */
+const rich = s => esc(s)
+  .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+  .replace(/(^|[^*])\*([^*]+?)\*/g, "$1<em>$2</em>");
+
+function sourcesHTML(n) {
+  const seen = new Set(), rows = [];
+  const add = (label, url, cls) => {
+    const u = safeUrl(url);
+    if (!u || seen.has(u)) return;
+    seen.add(u);
+    rows.push(`<a class="${cls}" href="${escAttr(u)}" target="_blank" rel="noopener">${esc(label)}<span>${esc(host(u))} ↗</span></a>`);
+  };
+  add("What you shared", n.url, "orig");
+  (n.sources || []).forEach(s => add(s.label || host(s.url), s.url, ""));
+  return rows.length ? `<div class="dsrc"><div class="dsrch">Sources</div>${rows.join("")}</div>` : "";
+}
+
+const detailEl = document.getElementById("detail");
+function openDetail(id) {
+  const n = byId[id];
+  if (!n || !n.detail) return;
+  const b = BOARDS[n.board];
+  detailEl.style.setProperty("--c", b.c);
+  detailEl.querySelector(".inner").innerHTML = `
+    <div class="dkind">${b.label} · ${n.type}${n.runtime ? " · " + n.runtime : ""}${n.verdict ? " · " + ({up:"↑ strengthens",down:"↓ weakens",none:"→ no impact",warn:"⚠ worth checking"}[n.verdict] || "") : ""}</div>
+    ${n.img ? `<img class="hero" src="${n.img}" alt="">` : ""}
+    <h2>${esc(n.headline || n.title)}</h2>
+    ${n.headline ? `<div class="takeaway">${esc(n.title)}</div>` : ""}
+    ${n.note ? `<div class="dnote">“${esc(n.note)}”</div>` : ""}
+    ${n.detail.map(p => `<p>${rich(p)}</p>`).join("")}
+    <div class="dmeta">${(n.meta || []).map(esc).join(" · ")}</div>
+    ${sourcesHTML(n)}`;
+  markRead(id);
+  detailEl.classList.add("on");
+  detailEl.querySelector(".panel").scrollTop = 0;
+}
+detailEl.addEventListener("click", e => {
+  if (e.target.classList.contains("hero")) {
+    lb.querySelector("img").src = e.target.src;
+    lb.querySelector(".cap").textContent = "";
+    lb.classList.add("on");
+    return;
+  }
+  if (!e.target.closest(".panel")) detailEl.classList.remove("on");
+});
+
+for (const n of NODES) {
+  const b = BOARDS[n.board];
+  const el = document.createElement("div");
+  el.className = ["node", "type-" + n.type,
+                  n.verdict ? "v-" + n.verdict : "",
+                  n.type === "decision" ? (n.open ? "open" : "closed") : "",
+                  parked[n.id] ? "parked" : "",
+                  seen.has(n.id) ? "" : "unread"].filter(Boolean).join(" ");
+  el.dataset.id = n.id;
+  el.style.cssText = `--c:${b.c};--cglow:${b.c}44`;
+  el.innerHTML = nodeHTML(n);
+  world.appendChild(el);
+  n.el = el;
+}
+
+/* threads — two offset strokes for a hand-drawn wobble */
+const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
+const SVGNS = "http://www.w3.org/2000/svg";
+
+function ctrl(a, b, seed) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const bow = Math.min(150, d * .22) * (seed % 2 ? 1 : -1);
+  const j = (seed % 13) - 6;
+  return { x: (a.x + b.x) / 2 - dy / d * bow + j,
+           y: (a.y + b.y) / 2 + dx / d * bow - j };
+}
+function curve(a, b, seed) {
+  const c = ctrl(a, b, seed);
+  return `M ${a.x} ${a.y} Q ${c.x} ${c.y} ${b.x} ${b.y}`;
+}
+// midpoint of a quadratic bezier at t=0.5
+const midOf = (a, b, c) => ({ x: .25 * a.x + .5 * c.x + .25 * b.x,
+                              y: .25 * a.y + .5 * c.y + .25 * b.y });
+
+THREADS.forEach((t, i) => {
+  const g = document.createElementNS(SVGNS, "g");
+  const cross = byId[t.a].board !== byId[t.b].board;
+  g.setAttribute("class", "tg" + (cross ? " cross" : ""));
+  g.dataset.a = t.a; g.dataset.b = t.b;
+
+  const p1 = document.createElementNS(SVGNS, "path");
+  p1.setAttribute("class", "thread"); p1.id = "tp" + i;
+  const p2 = document.createElementNS(SVGNS, "path");
+  p2.setAttribute("class", "thread wobble");
+
+  // label stays horizontal at the curve's midpoint — a rotated label on a steep
+  // thread is unreadable, and an unreadable reason is the same as no reason
+  const txt = document.createElementNS(SVGNS, "text");
+  txt.setAttribute("class", "tlabel");
+  txt.setAttribute("text-anchor", "middle");
+  txt.textContent = t.label;
+
+  g.append(p1, p2, txt);
+  svg.appendChild(g);
+  t.p1 = p1; t.p2 = p2; t.txt = txt; t.seed = Math.abs(hash(t.a + t.b));
+});
+
+function drawThreads() {
+  for (const t of THREADS) {
+    const a = pos[t.a], b = pos[t.b];
+    if (!a || !b) continue;
+    // a thread into a parked node is decoration; hide it until it comes back
+    t.p1.parentNode.classList.toggle("muted", !!(parked[t.a] || parked[t.b]));
+    t.p1.setAttribute("d", curve(a, b, t.seed));
+    t.p2.setAttribute("d", curve({ x:a.x + 2, y:a.y + 3 }, { x:b.x - 2, y:b.y - 3 }, t.seed + 1));
+    const m = midOf(a, b, ctrl(a, b, t.seed));
+    t.txt.setAttribute("x", m.x);
+    t.txt.setAttribute("y", m.y + 4);
+  }
+}
+
+function place(id) {
+  const n = byId[id];
+  if (!n || !pos[id]) return;
+  n.el.style.left = pos[id].x + "px";
+  n.el.style.top  = pos[id].y + "px";
+}
+reslotParked();
+NODES.forEach(n => place(n.id));
+sizeParkedRegion();
+drawThreads();
+
+/* ============================================================
+   VIEW — pan, zoom, home
+   ============================================================ */
+function apply() {
+  world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+  // labels are inside the scaled world, so divide out the scale to keep them
+  // a constant size on screen (capped, or they'd balloon when zoomed right in)
+  world.style.setProperty("--inv", Math.min(9, 1 / view.s).toFixed(3));
+  document.getElementById("zoom").textContent = Math.round(view.s * 100) + "%";
+  document.body.classList.toggle("far", view.s < .34);
+}
+function animateTo(x, y, s, ms = 520) {
+  const t0 = performance.now(), f = { ...view };
+  const ease = k => 1 - Math.pow(1 - k, 3);
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / ms), e = ease(k);
+    view.x = f.x + (x - f.x) * e; view.y = f.y + (y - f.y) * e; view.s = f.s + (s - f.s) * e;
+    apply();
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+// The anchor is pinned at the origin and can't be dragged, so Home is simply
+// the origin. An anchor that drifts isn't an anchor.
+const home = () => animateTo(0, 0, 1);
+function fit() {
+  const xs = Object.values(pos).map(p => p.x), ys = Object.values(pos).map(p => p.y);
+  const pad = 340;
+  const w = Math.max(...xs) - Math.min(...xs) + pad * 2, h = Math.max(...ys) - Math.min(...ys) + pad * 2;
+  // clamp: if the viewport reports zero size mid-layout, an unguarded fit
+  // scales the whole wall to nothing and there's no way back but Home
+  let s = Math.min(innerWidth / w, innerHeight / h, 1);
+  if (!isFinite(s) || s <= 0) s = 0.25;
+  s = Math.max(0.12, s);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  animateTo(-cx * s, -cy * s, s);
+}
+apply();
+
+/* pointer handling: pan, pinch, node drag, long-press */
+const pointers = new Map();
+let mode = null, start = null, pinch0 = null, longTimer = null, moved = false;
+
+function worldPt(e) {
+  return { x: (e.clientX - innerWidth / 2 - view.x) / view.s,
+           y: (e.clientY - innerHeight / 2 - view.y) / view.s };
+}
+
+stage.addEventListener("pointerdown", e => {
+  pointers.set(e.pointerId, e);
+  const nodeEl = e.target.closest(".node");
+  moved = false;
+
+  if (pointers.size === 2) {
+    clearTimeout(longTimer);
+    const [p, q] = [...pointers.values()];
+    pinch0 = { d: Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY), s: view.s,
+               cx:(p.clientX + q.clientX) / 2, cy:(p.clientY + q.clientY) / 2,
+               vx: view.x, vy: view.y };
+    mode = "pinch";
+    return;
+  }
+
+  // Zoomed out to dots you can't see what you're grabbing, so every "drag"
+  // there is an accident. Treat the whole canvas as pannable instead.
+  // The thesis is the anchor at the origin — it never moves, by design.
+  if (nodeEl && nodeEl.dataset.id !== ANCHOR && !document.body.classList.contains("far")) {
+    mode = "node";
+    const id = nodeEl.dataset.id, w = worldPt(e);
+    const a = e.target.closest("a.src");
+    start = { id, dx: pos[id].x - w.x, dy: pos[id].y - w.y, read: !!e.target.closest(".more"),
+              link: a ? safeUrl(a.getAttribute("href")) : null };
+    nodeEl.classList.add("dragging");
+    longTimer = setTimeout(() => {
+      if (moved || start.link) return;
+      // the hold IS the gesture: the finger is still down, and without this the next tiny move
+      // "drags" the card straight back out of the parked field (and saves it there)
+      mode = "held";
+      nodeEl.classList.remove("dragging");
+      parked[id] ? unpark(id) : park(id);   // hold is the toggle, both ways
+    }, 620);
+  } else {
+    mode = "pan";
+    start = { x: e.clientX - view.x, y: e.clientY - view.y };
+    stage.classList.add("grabbing");
+  }
+  stage.setPointerCapture(e.pointerId);
+});
+
+stage.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, e);
+
+  if (mode === "pinch" && pointers.size === 2) {
+    const [p, q] = [...pointers.values()];
+    const d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY);
+    const s = Math.max(.12, Math.min(3.2, pinch0.s * (d / pinch0.d)));
+    const ox = pinch0.cx - innerWidth / 2, oy = pinch0.cy - innerHeight / 2;
+    view.s = s;
+    view.x = ox - (ox - pinch0.vx) * (s / pinch0.s);
+    view.y = oy - (oy - pinch0.vy) * (s / pinch0.s);
+    apply();   // threads live inside #world and transform with it — no redraw
+    return;
+  }
+
+  if (mode === "pan") {
+    moved = true;
+    view.x = e.clientX - start.x; view.y = e.clientY - start.y; apply();
+  } else if (mode === "node") {
+    const w = worldPt(e);
+    const wasMoved = moved;
+    if (Math.abs(w.x + start.dx - pos[start.id].x) > 2 || Math.abs(w.y + start.dy - pos[start.id].y) > 2) moved = true;
+    if (moved && !wasMoved) snapshot("move");   // snapshot once, at the first real movement
+    if (moved) clearTimeout(longTimer);
+    pos[start.id] = { x: Math.round(w.x + start.dx), y: Math.round(w.y + start.dy) };
+    place(start.id); drawThreads();
+  }
+});
+
+function endPointer(e) {
+  clearTimeout(longTimer);
+  pointers.delete(e.pointerId);
+  document.querySelectorAll(".node.dragging").forEach(n => n.classList.remove("dragging"));
+  stage.classList.remove("grabbing");
+
+  if (mode === "node") {
+    if (moved) savePos();                       // position persists on release
+    else if (start.link) window.open(start.link, "_blank", "noopener");  // tap on ↗ goes to the source
+    else if (start.read) openDetail(start.id);  // tapping "read" opens the full write-up
+    else if (byId[start.id].el.classList.contains("sel")) openDetail(start.id);
+    else select(start.id);                      // first tap lights its threads
+  } else if (mode === "pan" && !moved) {
+    select(null);
+  }
+  if (pointers.size === 0) { mode = null; pinch0 = null; }
+}
+stage.addEventListener("pointerup", endPointer);
+stage.addEventListener("pointercancel", endPointer);
+
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const ox = e.clientX - innerWidth / 2, oy = e.clientY - innerHeight / 2;
+  const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016));
+  const s = Math.max(.12, Math.min(3.2, view.s * f));
+  view.x = ox - (ox - view.x) * (s / view.s);
+  view.y = oy - (oy - view.y) * (s / view.s);
+  view.s = s; apply();
+}, { passive:false });
+
+/* ============================================================
+   SELECT / PARK / LIGHTBOX
+   ============================================================ */
+function select(id) {
+  document.querySelectorAll(".node").forEach(n => n.classList.remove("sel", "rel"));
+  document.querySelectorAll(".tg").forEach(g => g.classList.remove("lit"));
+  if (!id) { document.body.classList.remove("focused"); return; }
+  document.body.classList.add("focused");
+  byId[id].el.classList.add("sel");
+  THREADS.forEach(t => {
+    if (t.a !== id && t.b !== id) return;
+    const other = t.a === id ? t.b : t.a;
+    byId[other].el.classList.add("rel");
+    t.p1.parentNode.classList.add("lit");
+  });
+}
+
+function park(id) {
+  const reason = prompt("Park this — why?\n(it stays forever, just out of the way)");
+  if (reason === null) return;
+  snapshot("park");
+  parked[id] = {
+    reason: reason.trim() || "no reason given",
+    date: new Date().toISOString().slice(0, 10),
+    from: { ...pos[id] },          // so unparking can put it back where it was
+  };
+  pos[id] = nextParkSlot(id);
+  reslotParked(); refreshNode(id); refreshCounts(); sizeParkedRegion();
+  NODES.forEach(n => place(n.id)); drawThreads(); savePos(); savePark();
+  select(null);
+}
+
+function unpark(id) {
+  const p = parked[id];
+  if (!p) return;
+  if (!confirm(`Unpark this?\n\nParked ${p.date} — “${p.reason}”\nIt goes back on the wall.`)) return;
+  snapshot("unpark");
+  // back where it came from, or into its board's region if that's unknown
+  const b = BOARDS[byId[id].board];
+  pos[id] = p.from && isFinite(p.from.x)
+    ? { ...p.from }
+    : { x: Math.round(b.x + (Math.random() - .5) * b.rx), y: Math.round(b.y + (Math.random() - .5) * b.ry) };
+  delete parked[id];
+  reslotParked(); refreshNode(id); refreshCounts(); sizeParkedRegion();
+  NODES.forEach(n => place(n.id)); drawThreads(); savePos(); savePark();
+  select(id);
+  animateTo(-pos[id].x * view.s, -pos[id].y * view.s, view.s);
+}
+
+const lb = document.getElementById("lb");
+lb.addEventListener("click", () => lb.classList.remove("on"));
+
+/* ============================================================
+   CHROME
+   ============================================================ */
+const legend = document.getElementById("legend");
+for (const [key, b] of Object.entries(BOARDS)) {
+  if (key === "attic") continue;
+  const chip = document.createElement("div");
+  chip.className = "chip";
+  chip.style.setProperty("--c", b.c);
+  chip.innerHTML = `<span class="d"></span>${b.label}`;
+  chip.onclick = () => {
+    const p = { x: -b.x * .9, y: -b.y * .9 };
+    animateTo(p.x, p.y, .9);
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
+    chip.classList.add("on");
+  };
+  legend.appendChild(chip);
+}
+
+// Installed to the home screen there's no address bar to pull down, so this is
+// the only way to pick up a fresh run. A cache-busting param guarantees the
+// HTML is refetched rather than revalidated-and-reused.
+document.getElementById("btn-reload").onclick = e => {
+  e.currentTarget.classList.add("spin");
+  const u = new URL(location.href);
+  u.searchParams.set("r", Date.now().toString(36));
+  location.replace(u.toString());
+};
+
+// zoom about the centre of the screen, matching what pinch does
+function zoomBy(factor) {
+  const s = Math.max(.12, Math.min(3.2, view.s * factor));
+  view.x *= s / view.s;
+  view.y *= s / view.s;
+  view.s = s;
+  apply();
+  document.getElementById("zoom-in").disabled = view.s >= 3.2;
+  document.getElementById("zoom-out").disabled = view.s <= .12;
+}
+document.getElementById("zoom-in").onclick = () => zoomBy(1.25);
+document.getElementById("zoom-out").onclick = () => zoomBy(1 / 1.25);
+
+document.getElementById("btn-new").onclick = () => {
+  const ids = unreadIds();
+  if (!ids.length) return;
+  const id = ids[0];
+  if (parked[id]) { /* parked but unread — still worth landing on */ }
+  select(id);
+  animateTo(-pos[id].x * 0.9, -pos[id].y * 0.9, 0.9);
+};
+
+document.getElementById("btn-undo").onclick = () => undo();
+document.getElementById("btn-home").onclick = () => { select(null); home(); };
+document.getElementById("btn-fit").onclick  = () => { select(null); fit(); };
+
+var syncTimer = null, syncing = false, syncAgain = false;
+function syncBtn() { return document.getElementById("btn-sync"); }
+function setSync(label, state) { const b = syncBtn(); if (b) { b.textContent = label; b.dataset.state = state; } }
+function layoutDiff() {
+  const moved = {}, parkedDiff = {};
+  // parked cards' positions are recomputed from the parked grid on every load — never "moved"
+  for (const k of Object.keys(pos)) if (k !== ANCHOR && !parked[k] && !same(pos[k], EMBEDDED_LAYOUT[k])) moved[k] = pos[k];
+  for (const k of new Set([...Object.keys(parked), ...Object.keys(EMBEDDED_PARKED)]))
+    if (!same(parked[k], EMBEDDED_PARKED[k])) parkedDiff[k] = parked[k] || null;
+  return { moved, parked: parkedDiff };
+}
+async function pushLayout() {
+  if (syncing) { syncAgain = true; return; }
+  const d = layoutDiff();
+  if (!Object.keys(d.moved).length && !Object.keys(d.parked).length) { setSync("saved", "ok"); return; }
+  syncing = true; setSync("saving…", "busy");
+  try {
+    const r = await fetch("/api/layout", { method: "POST", credentials: "same-origin", redirect: "manual",
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ ...d, at: Date.now() }) });
+    if (bounced(r)) { signedOut(); return; }    // your moves stay on this phone and save after sign-in
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    setSync("saved", "ok");
+  } catch (e) {
+    setSync("retrying", "err");
+    clearTimeout(syncTimer); syncTimer = setTimeout(pushLayout, 15000);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; pushLayout(); }
+  }
+}
+function scheduleSync() { clearTimeout(syncTimer); setSync("saving…", "busy"); syncTimer = setTimeout(pushLayout, 1200); }
+
+// Cloudflare Access signs you out after its session ends (24 h). Then every request is redirected to the
+// login page: saves can't land and the board can't refresh. Say so plainly, and make the button the way
+// back in — a full reload goes through the login and comes back here with your moves still on the phone.
+const bounced = r => r.type === "opaqueredirect" || r.status === 401 || r.status === 403;
+function signedOut() { clearTimeout(syncTimer); setSync("sign in", "auth"); }
+async function checkSignedIn() {
+  try {
+    const r = await fetch("layout.json?probe=" + Date.now(), { credentials: "same-origin", redirect: "manual", cache: "no-store" });
+    if (bounced(r)) signedOut();
+    else if (syncBtn().dataset.state === "auth") pushLayout();
+  } catch (e) { /* offline: nothing to say yet */ }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSignedIn(); });
+setTimeout(checkSignedIn, 1500);
+
+// Alfred's Telegram messages link straight to a card: <board url>/#n-some-id
+function openFromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!byId[id] || !pos[id]) return;
+  select(id);
+  animateTo(-pos[id].x * 0.9, -pos[id].y * 0.9, 0.9);
+  setTimeout(() => openDetail(id), 560);
+}
+window.addEventListener("hashchange", openFromHash);
+setTimeout(openFromHash, 300);   // after the first layout and any home() on load
+
+/* Your arrangement saves itself (since 2 Oct 2026) — no more exporting layout.json into Telegram.
+   Each drag, park or unpark sends ONLY the cards that differ from the deployed board to /api/layout
+   (a Pages Function behind the same Access login). Alfred on the box applies it within ~30 s and
+   redeploys, so the phone and the desktop converge. Sending only the difference matters: a device
+   that loaded an older board can't drag everything else back to where it used to be. */
+syncBtn().onclick = () => syncBtn().dataset.state === "auth" ? location.reload() : pushLayout();
+setTimeout(pushLayout, 2500);   // anything arranged on this device before this existed gets saved too
+
+addEventListener("keydown", e => {
+  if (e.key === "Escape") { select(null); lb.classList.remove("on"); detailEl.classList.remove("on"); }
+  if (e.key === "h") home();
+  if (e.key === "f") fit();
+  if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); undo(); }
+});
+
+markDirty();
+syncNew();
+
+// say so, rather than letting a reset look like lost work
+if (layoutIsNew) {
+  window.__layoutReset = true;               // so it stays verifiable after it fades
+  const t = document.getElementById("toast");
+  t.classList.add("on");
+  setTimeout(() => { t.style.opacity = 0; }, 9000);
+  setTimeout(() => t.classList.remove("on"), 9600);
+}
+
+setTimeout(() => document.getElementById("hint").style.opacity = 0, 7000);
+addEventListener("resize", drawThreads);
+</script>
+</body>
+</html>

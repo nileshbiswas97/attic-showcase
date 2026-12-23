@@ -1,0 +1,21 @@
+{
+ "nodes": {
+  "thesis": {
+   "x": 0,
+   "y": 0
+  },
+  "n-free-first-fix": {
+   "x": -1760,
+   "y": 120
+  },
+  "n-room-is-the-cost": {
+   "x": -1400,
+   "y": 120
+  },
+  "n-old-radio": {
+   "x": 0,
+   "y": -1480
+  }
+ },
+ "parked": {}
+}
