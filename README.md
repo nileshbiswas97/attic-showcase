@@ -26,7 +26,7 @@ It can't listen to voice notes or open Instagram links. It says so instead of gu
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Telegram chat] --> B[Group messages<br/>sent close together]
     B --> C[Read screenshots,<br/>captions, links, PDFs]
     C --> D[Find related cards<br/>keyword search]
