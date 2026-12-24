@@ -1,6 +1,10 @@
+<img src="docs/logo.png" width="96" alt="Attic logo: a head in profile with a tangle of thoughts inside">
+
 # Attic
 
 **A brain store: a place to keep the things I save, where each one is read and connected to the idea it belongs to.**
+
+The inspiration is Sherlock Holmes's mind palace: a place in his head where every fact is kept and linked, ready when he needs it. Attic is my version, on a board I can open on my phone.
 
 > **This is a sample.** Attic is a personal project, so my real cards, messages and history are private. The examples and code samples use invented data. Only the zoomed-out board and the usage counts are real.
 
