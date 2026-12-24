@@ -2,7 +2,7 @@
 
 **A brain store: a place to keep the things I save, where each one is read and connected to the idea it belongs to.**
 
-> **This is a sample.** Attic is a personal project, so my real boards, messages and history are private. Everything you see here uses invented data.
+> **This is a sample.** Attic is a personal project, so my real cards, messages and history are private. The examples and code samples use invented data. Only the zoomed-out board and the usage counts are real.
 
 I'm a consultant, not a software engineer. I built this with AI tools, mainly Claude Code, which wrote the code.
 
@@ -13,13 +13,21 @@ I save screenshots, videos, links and half-thoughts all day, then never look at 
 ## What it does
 
 1. **I send anything to a Telegram chat.** No sorting, no labels.
-2. **It reads the actual content:** the text inside screenshots, video captions, web pages, PDFs.
+2. **It reads the actual content:** the text inside screenshots, video captions, web pages, PDFs. If it can't open something, such as an Instagram link, it says so.
 3. **It gives a verdict:** ↑ strengthens · ↓ weakens · → no impact · ⚠ worth checking.
 4. **It keeps a card on a private board,** linked to related cards, and replies in the chat.
 
 Storing and connecting is the point. It can also act on what's stored, such as setting a reminder or parking a card I'm done with.
 
-It can't listen to voice notes or open Instagram links. It says so instead of guessing.
+### Sorting: open or parked
+
+**Parked means closed.** When I've read it, decided on it or no longer need it, I park it. The card leaves my working board but keeps its place in the store, so I can reopen it any time. What's left is only what still needs my attention.
+
+![My whole board, zoomed all the way out](docs/board-overview.jpg)
+
+*My real board on 24 December 2026, zoomed all the way out. Each dot is a card. Some topic names are changed, the text is removed and the dots are enlarged.*
+
+### Up close (invented data)
 
 ![The sample board after one run](docs/board.jpg)
 
@@ -52,27 +60,52 @@ The board holds an idea for free neighbourhood repair evenings. One card says th
 | **Verdict** | ↓ weakens, linked to the budget card: "breaks the budget assumption" |
 | **It replies** | "It kills the town hall version, not the idea. The room goes from 40 to 90, but the library annexe next door stays free on weekday evenings." |
 
-## How often I use it
+## How I use it
 
-I've used it since August 2026. In its current form it handled 45 items between 2 October and 13 December, about four a week. The first two months were busier.
+In use since August 2026. My board on 24 December:
+
+| Cards filed | Parked (closed) | Still open | Topics |
+|:---:|:---:|:---:|:---:|
+| **126** | **89** | **37** | **13** |
+
+**7 in 10 cards are already closed.** Things get read, decided and cleared.
+
+## On my phone
+
+Attic runs as an app on my phone, installed from the browser with its own icon. Saving something takes one step: share it to the Telegram chat. On the board I drag to move, pinch to zoom and hold a card to park it.
+
+<img src="docs/phone.jpg" width="260" alt="The sample board at phone size">
+
+The first version was hard to use on a phone. What I improved:
+
+| Before | Now |
+|---|---|
+| The board flickered and tore when zooming | Fixed, so it zooms cleanly |
+| No way to refresh inside the app | A refresh button on the board |
+| Phone kept showing old card positions | Changes save themselves and match on phone and desktop |
 
 ## What I didn't trust it with, and how I checked it
 
-**Messaging people and deleting things.** It doesn't do either on its own.
+I kept two decisions for myself and built the checks into the code, so I don't have to review every verdict by hand.
 
-- **Messages:** the bot is set up to write only to my own chat.
-- **Deleting:** there is no delete action for cards. If I say "delete", the card is parked and can come back. `/undo` reverses its last change.
+| I didn't trust it to | So it now |
+|---|---|
+| Message people | Writes only to my own chat |
+| Delete things | Parks a card instead, and `/undo` reverses its last change |
+| Stick to what I sent | Drops any card that isn't tied to a real message |
+| Read everything | Spots a skipped message and asks the AI again |
+| Judge unproven claims | Marks them "worth checking" until verified |
 
-**How I checked:** I don't check every verdict by hand. I rely on limits in the code: cards tied to no message are dropped, skipped messages are caught, and unproven claims are marked "worth checking". Two of those checks came from replaying old messages and seeing a model get them wrong. You can run [the tests](tests/test_guard.py) yourself.
-
-It's a personal tool, so I don't limit which personal things I save. That's why my real board is private.
+**How I checked:** I replayed old messages through it, and the mistakes that turned up became [checks in the code](live/guard.py). You can run [the tests](tests/test_guard.py) yourself.
 
 ## What broke and what I changed
 
-- **Images I couldn't read back.** I first saved things in Notion, but its image links expire, and screenshots were half the point. I moved capture to Telegram.
-- **A message that vanished.** The "all done" marker moved the bookmark past something I'd sent while a run was still going. The marker no longer touches the bookmark.
-- **"Success" that wasn't.** Three updates reported success but went to a preview copy, so my board stayed old. The code now asks the host what is actually live.
-- **A cheap model that made things up.** I replayed old messages through a small model. It invented a card and silently dropped an item. I used a stronger model and added [checks in code](live/guard.py). A newer small model later matched the stronger one on 16 past batches, so it took over at a fraction of the cost.
+| What broke | What I changed | Result |
+|---|---|---|
+| Notion's image links expired | Moved saving to Telegram | Every screenshot can be read |
+| A message sent mid-run was skipped | Separated the "done" marker from the reading position | New messages wait for the next read |
+| Updates went to a preview copy | The code confirms what is live | The board I open is the current one |
+| A small AI model made up a card | Added checks, then tested a newer model on 16 past batches | Same quality at a fraction of the cost |
 
 ## Try it
 
